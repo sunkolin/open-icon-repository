@@ -1,6 +1,6 @@
 services:
   open-icon-repository:
-    image: sunkolin/open-icon-repository:latest
+    image: sunkolin/open-icon-repository:1.0.9
     container_name: open-icon-repository
     ports:
       - "6024:6024"
