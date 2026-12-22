@@ -2,6 +2,7 @@ services:
   open-icon-repository:
     image: sunkolin/open-icon-repository:1.0.9
     container_name: open-icon-repository
+    network_mode: bridge
     ports:
       - "6024:6024"
     restart: unless-stopped
