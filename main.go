@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -15,6 +16,21 @@ import (
 
 	"github.com/mozillazg/go-pinyin"
 )
+
+const gatewayPrefix = "/app/open-icon-repository"
+
+func gatewayStripHandler(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if p := r.URL.Path; strings.HasPrefix(p, gatewayPrefix) {
+			p = strings.TrimPrefix(p, gatewayPrefix)
+			if p == "" {
+				p = "/"
+			}
+			r.URL.Path = p
+		}
+		next.ServeHTTP(w, r)
+	})
+}
 
 type Icon struct {
 	Path          string `json:"path"`
@@ -303,12 +319,13 @@ func main() {
 	}
 	fmt.Printf("Found %d icons\n", len(allIcons))
 
-	http.HandleFunc("/api/icons", iconsHandler)
-	http.HandleFunc("/api/admin-icons", adminIconsHandler)
-	http.HandleFunc("/admin.html", func(w http.ResponseWriter, r *http.Request) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/icons", iconsHandler)
+	mux.HandleFunc("/api/admin-icons", adminIconsHandler)
+	mux.HandleFunc("/admin.html", func(w http.ResponseWriter, r *http.Request) {
 		http.ServeFile(w, r, "admin.html")
 	})
-	http.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/" {
 			http.ServeFile(w, r, "index.html")
 			return
@@ -327,8 +344,27 @@ func main() {
 		http.FileServer(http.Dir(".")).ServeHTTP(w, &newReq)
 	})
 
-	fmt.Println("Server starting on http://localhost:6024")
-	fmt.Println("默认网址: http://localhost:6024/")
-	fmt.Println("管理页面: http://localhost:6024/admin.html")
-	log.Fatal(http.ListenAndServe(":6024", nil))
+	handler := gatewayStripHandler(mux)
+
+	go func() {
+		fmt.Println("Server starting on http://localhost:6024")
+		fmt.Println("默认网址: http://localhost:6024/")
+		fmt.Println("管理页面: http://localhost:6024/admin.html")
+		log.Fatal(http.ListenAndServe(":6024", handler))
+	}()
+
+	if sockPath := os.Getenv("GATEWAY_SOCKET"); sockPath != "" {
+		go func() {
+			os.Remove(sockPath)
+			ln, err := net.Listen("unix", sockPath)
+			if err != nil {
+				log.Fatalf("gateway socket listen %s: %v", sockPath, err)
+			}
+			os.Chmod(sockPath, 0o666)
+			fmt.Println("统一网关 socket 监听:", sockPath)
+			log.Fatal(http.Serve(ln, handler))
+		}()
+	}
+
+	select {}
 }
