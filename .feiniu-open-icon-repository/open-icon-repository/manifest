@@ -1,7 +1,7 @@
 appname               = open-icon-repository
-version               = 1.0.8
+version               = 1.0.9
 display_name          = 白兔图标
-desc                  = 白兔图标
+desc                  = 白兔图标，国人自研图标库，收录国人熟悉的高清图标。已上飞牛应用商店，欢迎提交图标
 platform              = all
 source                = thirdparty
 maintainer            = 小林
